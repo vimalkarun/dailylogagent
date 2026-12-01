@@ -314,14 +314,17 @@ async def capture_circular_details(context: BrowserContext, page: Page, row_inde
                     )
 
     # Clicking the thumbnail above can open an "image zoom" lightbox on top of
-    # the page (confirmed live, 2026-12-01: a dialog #imageZoomModal) that
-    # intercepts the click below and times it out. A first attempt pressing
-    # Escape (going on data-keyboard="true") did NOT dismiss it (confirmed
-    # live, 2026-12-01: same interception, same timeout) - so dump the
-    # modal's real markup here rather than guessing again at how to close it.
+    # the page that intercepts the click below and times it out. Escape did
+    # NOT dismiss it (confirmed live, 2026-12-01: same interception persisted).
+    # A follow-up DOM dump (also live, 2026-12-01) found the modal's own close
+    # button is wired to a global closeModal() JS function - call that
+    # directly, the same pattern as the login page's hideNotice().
     if await page.locator("#imageZoomModal").is_visible():
-        modal_html = await page.locator("#imageZoomModal").evaluate("el => el.outerHTML")
-        log.warning("capture_circular_details: #imageZoomModal still visible after Escape - outerHTML: %r", modal_html[:3000])
+        await page.evaluate("if (typeof closeModal === 'function') closeModal();")
+        try:
+            await page.locator("#imageZoomModal").wait_for(state="hidden", timeout=5000)
+        except PlaywrightTimeoutError:
+            pass
 
     await page.click("#timeTableDetailsClose")
     return {"description": description, "pdf_bytes": pdf_bytes, "pdf_url": pdf_url}
