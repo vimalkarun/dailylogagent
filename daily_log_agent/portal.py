@@ -313,6 +313,18 @@ async def capture_circular_details(context: BrowserContext, page: Page, row_inde
                         list(data.keys()) if isinstance(data, dict) else type(data),
                     )
 
+    # Clicking the thumbnail above can open an "image zoom" lightbox on top of
+    # the page (confirmed live, 2026-12-01: a Bootstrap dialog #imageZoomModal
+    # with data-keyboard="true") that intercepts the click below and times it
+    # out. data-keyboard="true" is Bootstrap's own signal that Escape dismisses
+    # the modal, so use that instead of guessing at a close-button selector.
+    if await page.locator("#imageZoomModal").is_visible():
+        await page.keyboard.press("Escape")
+        try:
+            await page.locator("#imageZoomModal").wait_for(state="hidden", timeout=5000)
+        except PlaywrightTimeoutError:
+            pass
+
     await page.click("#timeTableDetailsClose")
     return {"description": description, "pdf_bytes": pdf_bytes, "pdf_url": pdf_url}
 
